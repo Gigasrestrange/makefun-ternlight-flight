@@ -1,66 +1,58 @@
-// A soft music pad: four slow chords of detuned triangle waves under a drifting filter, with a
-// bell note picked out of each chord. Quiet enough to fly under.
+// A calm, evolving music pad: slow chords of detuned voices that swell and overlap under a
+// drifting filter, each with one bell note sent through the echo. The order of the chords and
+// the choice of bell change every pass, so the evening never quite repeats.
 
-/** The progression, as frequencies in hertz: A minor 9, F major 7, C major 9, G 6. */
+// Frequencies in hertz: A minor 9, F major 7, C major 9, G 6, D minor 9, E minor 7.
 const CHORDS = [
-  [110, 164.81, 196, 246.94, 261.63],
-  [87.31, 130.81, 174.61, 220, 329.63],
-  [130.81, 164.81, 196, 293.66, 392],
-  [98, 146.83, 196, 246.94, 329.63],
+  [110, 164.81, 196, 246.94, 261.63], [87.31, 130.81, 174.61, 220, 329.63], [130.81, 164.81, 196, 293.66, 392],
+  [98, 146.83, 196, 246.94, 329.63], [73.42, 146.83, 174.61, 220, 329.63], [82.41, 123.47, 196, 246.94, 293.66],
 ];
-const BAR_SECONDS = 9;
+const BAR = 9;
 
-export function createMusicPad(context, output) {
-  const gain = context.createGain(), filter = context.createBiquadFilter();
-  gain.gain.value = 0;
+export function createMusicPad(context, output, echo) {
+  const level = context.createGain(), filter = context.createBiquadFilter();
+  level.gain.value = 0;
   filter.type = 'lowpass';
   filter.frequency.value = 900;
-  const drift = context.createOscillator(), driftDepth = context.createGain();
-  drift.frequency.value = 0.07;
-  driftDepth.gain.value = 350;
-  drift.connect(driftDepth).connect(filter.frequency);
+  const drift = context.createOscillator(), sweep = context.createGain();
+  drift.frequency.value = 0.05;
+  sweep.gain.value = 420;
+  drift.connect(sweep).connect(filter.frequency);
   drift.start();
-  filter.connect(gain).connect(output);
+  filter.connect(level).connect(output);
+  level.connect(echo);
 
-  /** Swell one chord in and out, overlapping the next. */
-  function playChord(chord, at) {
-    chord.forEach((frequency, i) => {
-      for (const detune of [-6, 6]) {
-        const oscillator = context.createOscillator(), envelope = context.createGain();
-        oscillator.type = i === 0 ? 'sine' : 'triangle';
-        oscillator.frequency.value = frequency;
-        oscillator.detune.value = detune;
-        envelope.gain.setValueAtTime(0, at);
-        envelope.gain.linearRampToValueAtTime(0.055, at + 3);
-        envelope.gain.linearRampToValueAtTime(0, at + BAR_SECONDS + 3);
-        oscillator.connect(envelope).connect(filter);
-        oscillator.start(at);
-        oscillator.stop(at + BAR_SECONDS + 3.2);
-      }
-    });
-    // The bell: one high note of the chord, struck softly a little after the swell.
-    const bell = context.createOscillator(), ring = context.createGain();
-    bell.type = 'sine';
-    bell.frequency.value = chord[3 + Math.floor(Math.random() * 2)] * 2;
-    ring.gain.setValueAtTime(0, at + 2);
-    ring.gain.linearRampToValueAtTime(0.06, at + 2.03);
-    ring.gain.exponentialRampToValueAtTime(0.0005, at + 6);
-    bell.connect(ring).connect(gain);
-    bell.start(at + 2);
-    bell.stop(at + 6.2);
+  // One note with a slow swell and release.
+  function note(type, frequency, detune, at, attack, length, peak, target) {
+    const oscillator = context.createOscillator(), envelope = context.createGain();
+    oscillator.type = type;
+    oscillator.frequency.value = frequency;
+    oscillator.detune.value = detune;
+    envelope.gain.setValueAtTime(0, at);
+    envelope.gain.linearRampToValueAtTime(peak, at + attack);
+    envelope.gain.exponentialRampToValueAtTime(0.0004, at + length);
+    oscillator.connect(envelope).connect(target);
+    oscillator.start(at);
+    oscillator.stop(at + length + 0.1);
   }
 
   let bar = 0, nextBar = context.currentTime + 0.2;
   return {
-    /** Keep the chords scheduled a little ahead; `level` 0 to 1 sets how present the pad is. */
-    follow(level) {
+    // Keep the chords scheduled a little ahead; `presence` 0 to 1 sets how forward the pad is.
+    follow(presence) {
       const now = context.currentTime;
       while (nextBar < now + 1.5) {
-        playChord(CHORDS[bar % CHORDS.length], Math.max(nextBar, now));
+        const at = Math.max(nextBar, now), pass = Math.floor(bar / CHORDS.length);
+        const chord = CHORDS[(bar * (pass % 2 ? 5 : 1) + pass) % CHORDS.length];
+        chord.forEach((frequency, i) => {
+          for (const detune of [-7, 7]) note(i ? 'triangle' : 'sine', frequency, detune, at, 3.5, BAR + 4, 0.05, filter);
+        });
+        // The bell: a high note of the chord, struck softly a little after the swell.
+        note('sine', chord[2 + ((bar * 7 + pass) % 3)] * 2, 0, at + 2 + (bar % 3), 0.03, 4.5, 0.05, level);
         bar += 1;
-        nextBar += BAR_SECONDS;
+        nextBar += BAR;
       }
-      gain.gain.setTargetAtTime(0.75 * level, now, 0.8);
+      level.gain.setTargetAtTime(0.7 * presence, now, 0.8);
     },
   };
 }

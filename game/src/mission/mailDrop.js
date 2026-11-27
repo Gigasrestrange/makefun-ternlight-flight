@@ -4,28 +4,21 @@
 export const ZONE_RADIUS = 70;
 const BULLSEYE = 16;
 
-/** A painted circle on the ground where a village waits for its mail. */
 export function markDropZone(terrain, name, x, z) {
   return { name, x, y: Math.max(terrain.heightAt(x, z), 0), z, radius: ZONE_RADIUS, delivered: false, points: 0, miss: null };
 }
 
-/** Let a sack go from the aircraft's belly. */
 export function releaseSack(aircraft) {
   const p = aircraft.position, v = aircraft.velocity, u = aircraft.up;
   return { position: [p[0] - u[0] * 1.2, p[1] - u[1] * 1.2, p[2] - u[2] * 1.2], velocity: [v[0], v[1] - 2, v[2]], spin: 0, landed: false };
 }
 
-/** Points for a sack that came down `miss` metres from a zone's centre. */
 export function deliveryPoints(miss) {
   if (miss <= BULLSEYE) return 600;
   if (miss >= ZONE_RADIUS) return 0;
   return Math.round(150 + 350 * (1 - (miss - BULLSEYE) / (ZONE_RADIUS - BULLSEYE)));
 }
 
-/**
- * Fall every sack for one step. A sack that reaches the surface is scored against the nearest
- * open zone; `onLanded(sack, zone, miss)` hears about each one (zone is null for a lost sack).
- */
 export function stepSacks(sacks, zones, terrain, dt, onLanded) {
   for (const sack of sacks) {
     if (sack.landed) continue;

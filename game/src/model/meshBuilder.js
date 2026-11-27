@@ -2,8 +2,6 @@
 // Every vertex is position (3), face normal (3) and colour with glow (4): ten floats.
 import { identity, multiply, transformPoint } from '../math/mat4.js';
 
-export const VERTEX_FLOATS = 10;
-
 export class MeshBuilder {
   constructor() {
     this.data = [];
@@ -11,7 +9,6 @@ export class MeshBuilder {
     this.saved = [];
   }
 
-  /** Apply a transform to everything added until the matching pop(). */
   push(matrix) {
     this.saved.push(this.matrix);
     this.matrix = multiply(this.matrix, matrix);
@@ -23,7 +20,6 @@ export class MeshBuilder {
     return this;
   }
 
-  /** One triangle, wound so its normal points away from `inside`. Colour is [r, g, b] or [r, g, b, glow]. */
   triangle(a, b, c, inside, colour) {
     const m = this.matrix;
     let p = transformPoint(m, a), q = transformPoint(m, b), r = transformPoint(m, c);
@@ -43,7 +39,6 @@ export class MeshBuilder {
     this.triangle(a, c, d, inside, colour);
   }
 
-  /** A box centred at (x, y, z) with full sizes (sx, sy, sz). */
   box(x, y, z, sx, sy, sz, colour) {
     const hx = sx / 2, hy = sy / 2, hz = sz / 2, c = [x, y, z];
     const v = (i, j, k) => [x + i * hx, y + j * hy, z + k * hz];
@@ -56,7 +51,6 @@ export class MeshBuilder {
     return this;
   }
 
-  /** A square strut from point `from` to point `to`. */
   beam(from, to, thickness, colour) {
     const axis = [to[0] - from[0], to[1] - from[1], to[2] - from[2]];
     const side = Math.abs(axis[1]) > Math.abs(axis[0]) + Math.abs(axis[2]) ? [1, 0, 0] : [0, 1, 0];
@@ -78,10 +72,6 @@ export class MeshBuilder {
     return this;
   }
 
-  /**
-   * A hull lofted along z through elliptical sections [{ z, y, rx, ry }]. `colourFor(section,
-   * side, sine)` picks each panel's colour; `sine` is the height of the panel on the section (-1 to 1).
-   */
   loft(sections, sides, colourFor, arc = Math.PI * 2, capEnds = true) {
     const ring = (s) => {
       const points = [];
@@ -109,7 +99,6 @@ export class MeshBuilder {
     return this;
   }
 
-  /** An upright round tower or cone from height y0 (radius r0) to y1 (radius r1). */
   spire(x, z, y0, y1, r0, r1, sides, colour) {
     const inside = [x, (y0 + y1) / 2, z];
     for (let i = 0; i < sides; i += 1) {
@@ -122,10 +111,6 @@ export class MeshBuilder {
     return this;
   }
 
-  /**
-   * A wing through stations [{ x, y, z, chord, thick }] along the span: z is the leading edge.
-   * `colourFor(station)` picks the colour of the panel that starts at that station.
-   */
   wing(stations, colourFor) {
     const profile = [[0, 0], [0.1, 0.55], [0.38, 0.62], [1, 0.06], [0.38, -0.3], [0.1, -0.38]];
     const loop = (s) => profile.map(([along, height]) => [s.x, s.y + height * s.thick, s.z + along * s.chord]);
@@ -146,7 +131,6 @@ export class MeshBuilder {
     return this;
   }
 
-  /** A faceted ball of radius 1 squashed to (sx, sy, sz) about (x, y, z). `detail` 0 is 20 faces, 1 is 80. */
   ball(x, y, z, sx, sy, sz, detail, colourFor) {
     const t = (1 + Math.sqrt(5)) / 2;
     const corners = [[-1, t, 0], [1, t, 0], [-1, -t, 0], [1, -t, 0], [0, -1, t], [0, 1, t], [0, -1, -t], [0, 1, -t], [t, 0, -1], [t, 0, 1], [-t, 0, -1], [-t, 0, 1]];
@@ -165,7 +149,6 @@ export class MeshBuilder {
     return this;
   }
 
-  /** A hoop of major radius 1 in the xy plane (its axis along z) with a tube of radius `tube`. */
   hoop(tube, segments, sides, colour) {
     const point = (i, j) => {
       const a = (i / segments) * Math.PI * 2, b = (j / sides) * Math.PI * 2;

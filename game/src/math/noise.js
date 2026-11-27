@@ -1,6 +1,5 @@
 // Seeded randomness and value noise: the same isles, forests and fields on every load.
 
-/** A small seeded generator (mulberry32) returning numbers in [0, 1). */
 export function seededRandom(seed) {
   let a = seed >>> 0;
   return function next() {
@@ -12,14 +11,12 @@ export function seededRandom(seed) {
   };
 }
 
-/** A repeatable hash of an integer lattice point, in [0, 1). */
 export function hash2(ix, iz) {
   let h = Math.imul(ix, 374761393) + Math.imul(iz, 668265263);
   h = Math.imul(h ^ (h >>> 13), 1274126177);
   return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
 }
 
-/** Smooth value noise in [0, 1). */
 export function valueNoise(x, z) {
   const ix = Math.floor(x), iz = Math.floor(z);
   const fx = x - ix, fz = z - iz;
@@ -28,7 +25,6 @@ export function valueNoise(x, z) {
   return a + (b - a) * ux + (c - a) * uz + (a - b - c + d) * ux * uz;
 }
 
-/** Fractal noise: `octaves` layers of value noise, result in [0, 1). */
 export function fractalNoise(x, z, octaves) {
   let sum = 0, amplitude = 0.5, total = 0;
   for (let i = 0; i < octaves; i += 1) {
@@ -41,7 +37,6 @@ export function fractalNoise(x, z, octaves) {
   return sum / total;
 }
 
-/** Ridged fractal noise: sharp crests where the layers cross their midline, in [0, 1). */
 export function ridgedNoise(x, z, octaves) {
   let sum = 0, amplitude = 0.5, total = 0;
   for (let i = 0; i < octaves; i += 1) {

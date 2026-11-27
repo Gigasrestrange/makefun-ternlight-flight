@@ -7,7 +7,6 @@ export function createOrbitCamera() {
   return { eye: [0, 0, 0], forward: [0, 0, -1], up: [0, 1, 0], right: [1, 0, 0], fieldOfView: 50 * DEG, near: 1 };
 }
 
-/** Place the camera on a circle around `target`: `angle` round it, `radius` out, `height` above. */
 export function updateOrbitCamera(camera, target, angle, radius, height, terrain, lookAbove = 1, pan = 0) {
   const eye = [target[0] + Math.sin(angle) * radius, target[1] + height, target[2] + Math.cos(angle) * radius];
   eye[1] = Math.max(eye[1], Math.max(terrain.heightAt(eye[0], eye[2]), 0) + 2);

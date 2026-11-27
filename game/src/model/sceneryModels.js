@@ -1,5 +1,5 @@
 // Low-poly models for everything on the isles: trees, cottages, church, hangar, control tower,
-// lighthouse, windmill and its sails, boats, haystacks, cloud puffs, beacon hoops and mail sacks.
+// lighthouse, windmill and its sails, boats, cloud puffs, beacon hoops and mail sacks.
 // A face coloured pure white takes its instance's own tint (roofs, sails).
 import { MeshBuilder } from './meshBuilder.js';
 
@@ -24,7 +24,6 @@ function oak() {
   return m.build();
 }
 
-/** A gabled roof over a (width x depth) footprint: eaves at y0, ridge along x at y1. */
 function gable(m, width, depth, y0, y1, colour, wall) {
   const w = width / 2 + 0.4, d = depth / 2 + 0.4, inside = [0, y0, 0];
   m.quad([-w, y0, -d], [w, y0, -d], [w, y1, 0], [-w, y1, 0], inside, colour);
@@ -102,7 +101,6 @@ function windmill() {
   return m.build();
 }
 
-/** The four sails of a windmill, around the origin in the xy plane. */
 function windmillSails() {
   const m = new MeshBuilder(), wood = [0.32, 0.23, 0.17], cloth = [0.95, 0.92, 0.82];
   for (let k = 0; k < 4; k += 1) {
@@ -126,13 +124,6 @@ function boat() {
   return m.build();
 }
 
-function haystack() {
-  const m = new MeshBuilder();
-  m.spire(0, 0, 0, 2.2, 2.2, 2, 7, [0.86, 0.72, 0.34]);
-  m.spire(0, 0, 2.2, 3.8, 2.2, 0, 7, [0.8, 0.64, 0.28]);
-  return m.build();
-}
-
 function cloudPuff() {
   const m = new MeshBuilder();
   m.ball(0, 0, 0, 1, 0.48, 0.9, 1, (height) => {
@@ -150,12 +141,10 @@ function mailSack() {
   return m.build();
 }
 
-/** A bright hoop: `tube` is its thickness against a radius of 1. */
 function hoop(tube, glow) {
   return new MeshBuilder().hoop(tube, 40, 6, [1, 1, 1, glow]).build();
 }
 
-/** A flat ring painted on the ground (inner to outer radius, radius 1 at the outside). */
 function groundRing(inner) {
   const m = new MeshBuilder(), n = 48;
   for (let i = 0; i < n; i += 1) {
@@ -165,7 +154,6 @@ function groundRing(inner) {
   return m.build();
 }
 
-/** An open column of light, bright at the foot and fading with height (radius 1, height 1). */
 function lightPillar() {
   const m = new MeshBuilder(), n = 12;
   for (let i = 0; i < n; i += 1) {
@@ -179,11 +167,10 @@ function lightPillar() {
   return m.build();
 }
 
-/** Every scenery mesh by name. */
 export function buildSceneryModels() {
   return {
     pine: pine(), oak: oak(), house: house(), church: church(), hangar: hangar(), tower: controlTower(),
-    lighthouse: lighthouse(), windmill: windmill(), windmillSails: windmillSails(), boat: boat(), haystack: haystack(),
+    lighthouse: lighthouse(), windmill: windmill(), windmillSails: windmillSails(), boat: boat(),
     cloud: cloudPuff(), mailSack: mailSack(), hoop: hoop(0.045, 1), hoopGlow: hoop(0.13, 1), groundRing: groundRing(0.88),
     groundDisc: groundRing(0.0), lightPillar: lightPillar(),
   };

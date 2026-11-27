@@ -12,7 +12,6 @@ const TYRE = [0.07, 0.07, 0.08];
 const STEEL = [0.62, 0.64, 0.66];
 const DARK = [0.16, 0.15, 0.15];
 
-/** Where the wing's trailing edge runs, so the flaps and ailerons hinge on it. */
 const WING = { rootChord: 1.62, tipChord: 1.12, leading: -1.22, height: 1.1, halfSpan: 5.5, dihedral: 0.035 };
 
 function wingStation(x) {
@@ -20,7 +19,6 @@ function wingStation(x) {
   return { x, y: WING.height + Math.abs(x) * WING.dihedral, z: WING.leading + t * 0.18, chord: WING.rootChord + (WING.tipChord - WING.rootChord) * t, thick: 0.26 - 0.1 * t };
 }
 
-/** Hinge of a trailing-edge surface between spanwise x0 and x1: its midpoint and its sweep. */
 function trailingHinge(x0, x1) {
   const a = wingStation(x0), b = wingStation(x1);
   return { position: [(x0 + x1) / 2, (a.y + b.y) / 2 + 0.01, (a.z + a.chord + b.z + b.chord) / 2 - 0.02], span: Math.abs(x1 - x0) };
@@ -86,7 +84,6 @@ function buildHull() {
   return m.build();
 }
 
-/** A control surface as a thin slab trailing back from its hinge line (the local x axis). */
 function buildSurface(span, chord, colour) {
   const m = new MeshBuilder();
   m.wing([{ x: -span / 2, y: 0, z: 0, chord, thick: 0.07 }, { x: span / 2, y: 0, z: 0, chord, thick: 0.07 }], () => colour);
@@ -108,7 +105,6 @@ function buildPropeller() {
   return m.build();
 }
 
-/** The blur of a spinning propeller: a disc whose spokes carry more or less shadow. */
 function buildPropellerDisc() {
   const m = new MeshBuilder();
   const spokes = 36, radii = [0.16, 0.5, 0.92, 1.1], shade = [0.0, 0.42, 0.24, 0.0];
@@ -124,10 +120,6 @@ function buildPropellerDisc() {
   return m.build();
 }
 
-/**
- * All the Tern's meshes and where its moving parts hinge. Surfaces list their hinge position,
- * which axis they turn about ('x' for wing and tail surfaces, 'y' for the rudder) and their throw.
- */
 export function buildTern() {
   const flapLeft = trailingHinge(-2.75, -0.75), flapRight = trailingHinge(0.75, 2.75);
   const aileronLeft = trailingHinge(-5.25, -2.85), aileronRight = trailingHinge(2.85, 5.25);

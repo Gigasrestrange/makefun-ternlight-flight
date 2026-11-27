@@ -3,7 +3,6 @@ import { SINK_FIRM, SINK_HARD } from '../flight/landingGear.js';
 
 export const MEDALS = ['Bronze Feather', 'Silver Wing', 'Gold Tern'];
 
-/** Name and points for a touchdown: sink rate first, then how near the centreline it was. */
 export function gradeLanding(touchdown) {
   if (!touchdown) return { name: 'No landing', points: 0, detail: '' };
   if (!touchdown.field) return { name: 'Off-field landing', points: 120, detail: 'down safe, but not on a runway' };
@@ -14,17 +13,12 @@ export function gradeLanding(touchdown) {
   return { name, points: base + line, detail: `${sink.toFixed(1)} m/s sink, ${touchdown.centreline.toFixed(0)} m off centreline` };
 }
 
-/** Index of the medal a total earns against [bronze, silver, gold] thresholds, or -1 for none. */
 export function medalFor(total, thresholds) {
   let medal = -1;
   for (let i = 0; i < thresholds.length; i += 1) if (total >= thresholds[i]) medal = i;
   return medal;
 }
 
-/**
- * Add up a finished sortie. `run` is the mission run; returns the lines of the debrief, the
- * total and the medal index. A crash keeps what was earned in the air but nothing for arriving.
- */
 export function tallyScore(run, aircraft) {
   const lines = [];
   const beacons = run.rings.filter((ring) => ring.kind === 'beacon');
@@ -57,7 +51,6 @@ export function tallyScore(run, aircraft) {
   return { lines, total, medal: crashed || !run.complete ? -1 : medalFor(total, run.def.medals) };
 }
 
-/** Seconds as m:ss. */
 export function formatClock(seconds) {
   const whole = Math.max(0, Math.floor(seconds));
   return `${Math.floor(whole / 60)}:${String(whole % 60).padStart(2, '0')}`;

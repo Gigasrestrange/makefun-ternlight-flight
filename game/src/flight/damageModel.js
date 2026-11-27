@@ -2,7 +2,6 @@
 import { airfieldLevelling, AIRFIELDS } from '../world/airfields.js';
 import { attitudeOf, setAttitude } from './aircraft.js';
 
-/** Take `amount` off the hull (0 to 100). Returns true when that destroys the aircraft. */
 export function applyDamage(aircraft, amount, cause, events) {
   if (aircraft.crashed || amount <= 0) return false;
   aircraft.hull = Math.max(0, aircraft.hull - amount);
@@ -14,7 +13,6 @@ export function applyDamage(aircraft, amount, cause, events) {
   return false;
 }
 
-/** End the flight: the aircraft stops where it is and the cause is kept for the debrief. */
 export function crash(aircraft, cause, events, surface = 'ground') {
   if (aircraft.crashed) return;
   aircraft.crashed = true;
@@ -32,18 +30,15 @@ export function crash(aircraft, cause, events, surface = 'ground') {
   events.push({ type: 'crash', cause, surface });
 }
 
-/** Share of engine thrust a damaged airframe still delivers. */
 export function engineHealth(aircraft) {
   if (aircraft.engineDead) return 0;
   return aircraft.hull >= 40 ? 1 : 0.5 + (aircraft.hull / 40) * 0.5;
 }
 
-/** Extra drag coefficient from torn fabric and bent struts. */
 export function damageDrag(aircraft) {
   return (100 - aircraft.hull) * 0.00022;
 }
 
-/** Wear from flying past the red line or pulling past the g limit. */
 export function structuralStress(aircraft, dt, events) {
   const over = aircraft.airspeed - aircraft.spec.neverExceed;
   if (over > 0) applyDamage(aircraft, (4 + over * 1.6) * dt, 'Airframe flutter past the red line', events);
@@ -51,7 +46,6 @@ export function structuralStress(aircraft, dt, events) {
   if (g > 0) applyDamage(aircraft, g * 30 * dt, 'Overstressed the wings', events);
 }
 
-/** Strike treetops, roofs and towers when flying below them. A tall tower ends the flight. */
 export function obstacleStrike(aircraft, world, dt, events) {
   const [x, y, z] = aircraft.position;
   const top = world.scenery.obstacleAt(x, z);

@@ -8,10 +8,8 @@ import { damageDrag, engineHealth } from './damageModel.js';
 
 export const GRAVITY = 9.81;
 const AIR_DENSITY = 1.225;
-/** Speed at which the controls have their full, reference authority. */
 const REFERENCE_SPEED = 45;
 
-/** Lift coefficient at an angle of attack: a straight line that breaks into a stall. */
 export function liftCoefficient(spec, alpha, flaps) {
   const stall = stallAngle(spec, flaps);
   const base = spec.liftAtZero + flaps * spec.flapLift;
@@ -28,7 +26,6 @@ export function liftCoefficient(spec, alpha, flaps) {
   return base + spec.liftSlope * alpha;
 }
 
-/** Drag coefficient: skin and gear, lift-induced drag, flaps, damage and the wall of a stalled wing. */
 export function dragCoefficient(aircraft, liftCoeff, alpha) {
   const spec = aircraft.spec, s = Math.sin(alpha);
   return spec.dragClean + 0.006 + spec.dragInduced * liftCoeff * liftCoeff + aircraft.flaps * spec.dragFlaps + damageDrag(aircraft) + 1.1 * s * s;
@@ -38,22 +35,15 @@ export function stallAngle(spec, flaps) {
   return spec.stallAngle + flaps * spec.flapStallShift;
 }
 
-/** Slowest level-flight speed for the present flap setting, metres per second. */
 export function stallSpeed(spec, flaps) {
   const peak = spec.liftAtZero + flaps * spec.flapLift + spec.liftSlope * stallAngle(spec, flaps);
   return Math.sqrt((2 * spec.mass * GRAVITY) / (AIR_DENSITY * spec.wingArea * peak));
 }
 
-/** Thrust in newtons: falls away as the propeller runs out of bite at speed. */
 export function propellerThrust(aircraft, forwardSpeed) {
   return aircraft.rpm * engineHealth(aircraft) * aircraft.spec.staticThrust * Math.max(0, 1 - forwardSpeed / aircraft.spec.propellerRunout);
 }
 
-/**
- * Advance the aircraft one step of `dt` seconds under `controls`
- * ({ pitch: +1 pulls the nose up, roll: +1 rolls right, yaw: +1 yaws right, throttle, flaps }).
- * Ground contact is resolved afterwards by landingGear.js.
- */
 export function stepFlight(aircraft, controls, dt) {
   const spec = aircraft.spec;
   aircraft.throttle = clamp(controls.throttle, 0, 1);

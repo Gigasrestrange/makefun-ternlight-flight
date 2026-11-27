@@ -2,7 +2,6 @@
 import { cross, headingVector, normalize } from '../math/vec3.js';
 import { runwayPoint } from '../world/airfields.js';
 
-/** Airframe figures of the Tern Mk II, SI units. */
 export const TERN = {
   mass: 1080,
   wingArea: 16.2,
@@ -24,7 +23,6 @@ export const TERN = {
   eye: [-0.24, 0.76, -0.5],
 };
 
-/** A fresh aircraft state: at rest at the origin, pointing north, tanks full. */
 export function createAircraft() {
   return {
     spec: TERN,
@@ -43,7 +41,6 @@ export function createAircraft() {
   };
 }
 
-/** Rebuild the body axes from compass heading, pitch (nose up) and bank (right wing down). */
 export function setAttitude(aircraft, heading, pitch, bank) {
   const flat = headingVector(heading);
   const forward = [flat[0] * Math.cos(pitch), Math.sin(pitch), flat[2] * Math.cos(pitch)];
@@ -55,7 +52,6 @@ export function setAttitude(aircraft, heading, pitch, bank) {
   aircraft.up = [levelUp[0] * c + levelRight[0] * s, levelUp[1] * c + levelRight[1] * s, levelUp[2] * c + levelRight[2] * s];
 }
 
-/** Compass heading, pitch and bank of the aircraft, in radians. */
 export function attitudeOf(aircraft) {
   const f = aircraft.forward;
   return {
@@ -65,14 +61,12 @@ export function attitudeOf(aircraft) {
   };
 }
 
-/** Keep the three body axes unit length and square to each other after integrating rotation. */
 export function squareAxes(aircraft) {
   aircraft.forward = normalize(aircraft.forward);
   aircraft.right = normalize(cross(aircraft.forward, aircraft.up));
   aircraft.up = cross(aircraft.right, aircraft.forward);
 }
 
-/** Park the aircraft at a runway threshold, lined up, engine idling. `reverse` uses the far end. */
 export function placeOnRunway(aircraft, field, reverse = false) {
   const along = (field.length / 2 - 46) * (reverse ? 1 : -1);
   const p = runwayPoint(field, along, 0, aircraft.spec.gearDrop);
@@ -84,7 +78,6 @@ export function placeOnRunway(aircraft, field, reverse = false) {
   aircraft.throttle = 0;
 }
 
-/** Put the aircraft in the air at `position`, flying `heading` at `speed` metres per second. */
 export function placeAirborne(aircraft, position, heading, speed, pitch = 0, bank = 0) {
   aircraft.position = [position[0], position[1], position[2]];
   setAttitude(aircraft, heading, pitch, bank);

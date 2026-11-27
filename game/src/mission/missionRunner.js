@@ -8,7 +8,6 @@ import { tallyScore } from './scoring.js';
 
 const FUEL_DRUM_LITRES = 7;
 
-/** Begin a mission: a new aircraft at the start, and a run that tracks everything about it. */
 export function startMission(def, world) {
   const plan = def.plan(world);
   const aircraft = createAircraft();
@@ -31,7 +30,6 @@ export function startMission(def, world) {
   return run;
 }
 
-/** The ring to fly next on an ordered course, or null. Fuel rings are never "next". */
 export function nextRing(run) {
   return run.rings.find((ring) => ring.kind === 'beacon' && (ring.state === 'waiting' || ring.state === 'next')) || null;
 }
@@ -46,7 +44,6 @@ function hasOpenObjectives(run) {
   return run.zones.some((zone) => !zone.delivered) && (run.sacksLeft > 0 || run.sacks.some((sack) => !sack.landed));
 }
 
-/** One short line saying what the pilot should do now. */
 export function objectiveText(run) {
   if (run.phase === 'land') return `Land at ${run.destination.name}`;
   const ring = nextRing(run);
@@ -55,7 +52,6 @@ export function objectiveText(run) {
   return `Mail: ${open} zone${open === 1 ? '' : 's'} left, ${run.sacksLeft} sack${run.sacksLeft === 1 ? '' : 's'}`;
 }
 
-/** Where the pilot should be heading: the next ring, the nearest open drop zone, or the runway. */
 export function objectiveTarget(run) {
   const ring = run.phase === 'land' ? null : nextRing(run);
   if (ring) return { position: ring.position, label: 'BEACON' };
@@ -72,7 +68,6 @@ export function objectiveTarget(run) {
   return { position: [field.x, field.elevation + 4, field.z], label: 'RUNWAY' };
 }
 
-/** Release a mail sack if any are left and the aircraft is flying. Returns the sack or null. */
 export function dropSack(run) {
   if (run.over || run.sacksLeft <= 0 || run.aircraft.onGround) return null;
   run.sacksLeft -= 1;
@@ -85,10 +80,6 @@ function notice(run, text, tone = 'info') {
   run.notices.push({ text, tone });
 }
 
-/**
- * Advance the mission one step. `flightEvents` are this step's events from the flight model;
- * `effects` gets one call per thing worth a sound or a spark ({ type, ... }).
- */
 export function stepMission(run, world, dt, flightEvents, effects) {
   const aircraft = run.aircraft, p = aircraft.position;
   if (run.over) return;

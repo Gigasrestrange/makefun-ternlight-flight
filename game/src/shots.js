@@ -1,125 +1,96 @@
-// The scenes behind ?shot=beacon|approach|mail|title (the screenshots) and debrief|wreck|lost. Each one puts the real
-// game into a moment of a sortie and lets the autopilot fly the real flight model for a breath,
-// so the frame is what that moment of play looks like.
+// The four screenshot scenes behind ?shot=beacon|final|canyon|debrief. Each puts the real game
+// into a moment of a sortie and flies the real flight model for a couple of seconds under fixed
+// controls, so the frame is what that moment of play looks like.
 import { placeAirborne, placeOnRunway } from './flight/aircraft.js';
-import { steerToward } from './flight/autopilot.js';
 import { runwayPoint } from './world/airfields.js';
 import { ringPoints } from './mission/ringCourse.js';
+import { deliveryPoints } from './mission/mailDrop.js';
 import { tallyScore } from './mission/scoring.js';
 
-const STEP = 1 / 60;
-
-function advance(api, seconds) {
-  for (let t = 0; t < seconds; t += STEP) api.update(STEP);
+// Put the aircraft in the air and fly it for `seconds` with the stick held as `controls` says.
+function fly(game, api, seconds, position, heading, speed, pitch, bank, controls) {
+  const { run, aircraft } = game.session;
+  aircraft.throttle = controls.throttle;
+  aircraft.flaps = controls.flapsSet || 0;
+  placeAirborne(aircraft, position, heading, speed, pitch, bank);
+  run.flew = true;
+  run.lastPosition = position.slice();
+  game.session.notices = [];
+  game.pilot = () => ({ pitch: 0, roll: 0, yaw: 0, brake: 0, flapsSet: 0, ...controls });
+  game.cameras.chase.offset = null;
+  for (let t = 0; t < seconds; t += 1 / 60) api.update(1 / 60);
 }
 
-/** Mark the first `count` beacons as threaded, each a little off centre. */
+// Mark the first `count` beacons as threaded, each a little off centre; the next one turns gold.
 function threadRings(run, count) {
   run.rings.forEach((ring, i) => {
-    if (i < count) { ring.state = 'threaded'; ring.points = ringPoints(4 + ((i * 7) % 16), ring.radius); } else ring.state = i === count ? 'next' : 'waiting';
+    ring.state = i < count ? 'threaded' : i === count ? 'next' : 'waiting';
+    if (i < count) ring.points = ringPoints(4 + ((i * 7) % 16), ring.radius);
   });
-  run.flew = true;
 }
 
-/** Chase view, mid-course on the Beacon Run: the gold ring ahead, the sun low beyond it. */
-function beaconScene(game, api) {
-  api.beginSortie(0);
-  const { run, aircraft } = game.session, ring = run.rings[3];
-  threadRings(run, 3);
-  const heading = Math.atan2(ring.axis[0], -ring.axis[2]);
-  const from = [ring.position[0] - ring.axis[0] * 330 + ring.axis[2] * 14, ring.position[1] - 9, ring.position[2] - ring.axis[2] * 330 - ring.axis[0] * 14];
-  aircraft.throttle = 0.82;
-  placeAirborne(aircraft, from, heading, 53, 0.03, 0.2);
-  aircraft.fuel = 76;
-  run.time = 84;
-  run.lastPosition = from.slice();
-  game.session.briefing = 0;
-  game.pilot = (session) => ({ ...steerToward(session.aircraft, ring.position, 54), flapsSet: 0 });
-  game.cameras.chase.offset = null;
-  advance(api, 0.9);
-  game.session.notices = [{ text: 'Dead centre! +288', tone: 'good', life: 3 }];
+// A point `back` metres before a ring on its axis, `aside` metres to its left, `below` under it.
+function before(ring, back, aside, below) {
+  const a = ring.axis;
+  return [ring.position[0] - a[0] * back + a[2] * aside, ring.position[1] - below, ring.position[2] - a[2] * back - a[0] * aside];
 }
 
-/** Cockpit view on short final to Gullhaven, flaps down, every beacon lit. */
-function approachScene(game, api) {
-  api.beginSortie(0);
-  const { run, aircraft } = game.session, home = run.destination;
-  threadRings(run, run.rings.length);
-  run.phase = 'land';
-  const from = runwayPoint(home, -home.length / 2 - 150, 2, 19);
-  aircraft.throttle = 0.4;
-  aircraft.flaps = aircraft.flapsSet = 1;
-  placeAirborne(aircraft, from, home.heading, 33, -0.05, 0);
-  aircraft.fuel = 31;
-  run.time = 302;
-  run.lastPosition = from.slice();
-  game.session.briefing = 0;
-  game.cockpit = true;
-  const aim = runwayPoint(home, -home.length / 2 + 120, 0, 2);
-  game.pilot = (session) => ({ ...steerToward(session.aircraft, aim, 33), flapsSet: 1 });
-  advance(api, 0.5);
-}
+const SCENES = {
+  // The cover. Chase view on the Beacon Run: banking over Pennywhistle toward the gold ring,
+  // Whistle Sound and the peaks beyond, the sun low on the left.
+  beacon(game, api) {
+    api.beginSortie(0);
+    const { run, aircraft } = game.session, ring = run.rings[3];
+    threadRings(run, 3);
+    aircraft.fuel = 78;
+    run.time = 84;
+    fly(game, api, 2.2, before(ring, 430, 70, 4), Math.atan2(ring.axis[0], -ring.axis[2]) - 0.3, 54, 0.02, 0.5, { throttle: 0.85, pitch: 0.1 });
+    game.session.notices = [{ text: 'Dead centre! +288', tone: 'good', life: 3 }];
+  },
 
-/** Chase view over a drop zone on the Mail Drop, one sack falling. */
-function mailScene(game, api) {
-  api.beginSortie(1);
-  const { run, aircraft } = game.session, zone = run.zones[1];
-  const from = [zone.x + 250, zone.y + 62, zone.z + 330];
-  const heading = Math.atan2(zone.x - from[0], -(zone.z - from[2]));
-  aircraft.throttle = 0.5;
-  placeAirborne(aircraft, from, heading, 40, 0, 0);
-  aircraft.fuel = 63;
-  run.time = 148; run.flew = true; run.zones[0].delivered = true; run.zones[0].points = 480; run.zones[0].miss = 21; run.sacksLeft = 3;
-  run.lastPosition = from.slice();
-  game.session.briefing = 0;
-  game.pilot = (session) => ({ ...steerToward(session.aircraft, [zone.x, zone.y + 60, zone.z], 40), flapsSet: 0 });
-  game.cameras.chase.offset = null;
-  advance(api, 0.5);
-}
+  // Cockpit view, Home on Fumes: tank dry, propeller windmilling, gliding down final to the lit
+  // runway at Gullhaven with the sun going down beyond it.
+  final(game, api) {
+    api.beginSortie(2);
+    const { run, aircraft } = game.session, home = run.destination;
+    run.rings[0].state = 'threaded';
+    aircraft.fuel = 0;
+    aircraft.rpm = 0.1;
+    run.time = 233;
+    game.cockpit = true;
+    fly(game, api, 1.2, runwayPoint(home, home.length / 2 + 230, -3, 27), home.heading + Math.PI, 33, -0.07, 0, { throttle: 0, flapsSet: 1 });
+    aircraft.propellerAngle = 1.15;
+  },
 
-/** The debrief after a clean Beacon Run: the Tern stopped on the runway, the score added up. */
-function debriefScene(game, api) {
-  api.beginSortie(0);
-  const { run, aircraft } = game.session, home = run.destination;
-  threadRings(run, run.rings.length);
-  run.rings[3].state = 'missed';
-  placeOnRunway(aircraft, home);
-  aircraft.position = runwayPoint(home, 60, 1.5, aircraft.spec.gearDrop);
-  aircraft.fuel = 27.4;
-  run.phase = 'land';
-  run.time = 287;
-  run.touchdown = { sink: 0.8, speed: 28, field: home, bank: 0, centreline: 2.3, along: -210 };
-  run.over = true;
-  run.complete = true;
-  run.result = tallyScore(run, aircraft);
-  game.orbitAngle = 0.9;
-  api.enterDebrief();
-  advance(api, 0.2);
-}
+  // Chase view in Tern Gap: canyon walls either side, the next ring ahead, the sun in the notch.
+  canyon(game, api) {
+    api.beginSortie(0);
+    const { run, aircraft } = game.session, ring = run.rings[6];
+    threadRings(run, 6);
+    aircraft.fuel = 52;
+    run.time = 188;
+    fly(game, api, 2.2, before(ring, 420, -30, 6), Math.atan2(ring.axis[0], -ring.axis[2]) + 0.16, 56, 0, -0.32, { throttle: 0.9, pitch: 0.06 });
+  },
 
-/** A dive into the fields by the third beacon: `seconds` 3.4 shows the wreck, 6.5 its debrief. */
-function wreckScene(game, api, seconds) {
-  api.beginSortie(0);
-  const { run, aircraft } = game.session, ring = run.rings[2];
-  threadRings(run, 2);
-  const from = [ring.position[0] - 260, ring.position[1] + 30, ring.position[2] + 420];
-  aircraft.throttle = 1;
-  placeAirborne(aircraft, from, 0.4, 58, -0.55, 0.5);
-  aircraft.fuel = 80;
-  run.time = 61;
-  run.lastPosition = from.slice();
-  game.session.briefing = 0;
-  game.pilot = () => ({ pitch: -0.4, roll: 0.3, yaw: 0, throttle: 1, brake: 0, flapsSet: 0 });
-  advance(api, seconds);
-}
+  // The debrief after a clean Mail Drop: the Tern stopped on Cinder Strand, the score added up.
+  debrief(game, api) {
+    api.beginSortie(1);
+    const { run, aircraft } = game.session, strand = run.destination;
+    run.zones.forEach((zone, i) => Object.assign(zone, { delivered: true, miss: [9, 31, 22][i], points: deliveryPoints([9, 31, 22][i]) }));
+    placeOnRunway(aircraft, strand);
+    aircraft.position = runwayPoint(strand, 40, 1.5, aircraft.spec.gearDrop);
+    aircraft.fuel = 38.5;
+    Object.assign(run, { sacksLeft: 1, phase: 'land', time: 342, flew: true, over: true, complete: true });
+    run.touchdown = { sink: 1.1, speed: 27, field: strand, bank: 0, centreline: 1.8, along: -160 };
+    run.result = tallyScore(run, aircraft);
+    game.orbitAngle = -0.52;
+    api.enterDebrief();
+    api.update(0.1);
+  },
+};
 
-/** Put the game into the named scene (any unknown name is the title screen). */
+// Put the game into the named scene (an unknown name leaves the title screen up).
 export function stageShot(name, game, api) {
-  if (name === 'beacon') beaconScene(game, api);
-  else if (name === 'approach') approachScene(game, api);
-  else if (name === 'mail') mailScene(game, api);
-  else if (name === 'debrief') debriefScene(game, api);
-  else if (name === 'wreck') wreckScene(game, api, 3.4);
-  else if (name === 'lost') wreckScene(game, api, 6.5);
-  else advance(api, 1.5);
+  if (SCENES[name]) SCENES[name](game, api);
+  else api.update(0.5);
 }

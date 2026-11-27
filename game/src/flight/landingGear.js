@@ -7,12 +7,10 @@ import { attitudeOf, setAttitude } from './aircraft.js';
 import { GRAVITY } from './aerodynamics.js';
 import { applyDamage, crash } from './damageModel.js';
 
-/** Sink rates in metres per second: firm, damaging, and fatal. */
 export const SINK_FIRM = 1.6;
 export const SINK_HARD = 3.2;
 export const SINK_FATAL = 6.8;
 
-/** Judge the moment the wheels meet the surface. Pushes a touchdown or a crash event. */
 function judgeTouchdown(aircraft, land, normal, events) {
   const attitude = attitudeOf(aircraft);
   const sink = -dot(aircraft.velocity, normal);
@@ -34,10 +32,6 @@ function judgeTouchdown(aircraft, land, normal, events) {
   return undefined;
 }
 
-/**
- * Keep the aircraft on or above the surface. Call after stepFlight each step with the same
- * controls ({ yaw, brake }). `world` is { terrain, scenery }.
- */
 export function resolveGroundContact(aircraft, controls, world, dt, events) {
   const p = aircraft.position, v = aircraft.velocity;
   const land = world.terrain.heightAt(p[0], p[2]);

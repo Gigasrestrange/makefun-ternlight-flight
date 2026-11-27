@@ -10,7 +10,6 @@ export function loadRecords() {
   }
 }
 
-/** Keep `total` if it beats the stored best for the mission. Returns true for a new record. */
 export function saveRecord(records, missionId, total, medal) {
   const best = records[missionId];
   if (best && best.total >= total) return false;

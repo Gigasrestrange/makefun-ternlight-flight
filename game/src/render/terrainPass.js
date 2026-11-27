@@ -1,7 +1,9 @@
-// The land: the height grid as one indexed mesh, coloured by the baked ground texture, faceted by
-// screen-space normals, lit by the low sun and faded into the haze.
+// The land: the height grid as one indexed mesh. Colour comes from the baked ground texture, with
+// ploughed fields redrawn crisp from the farm mask, grass and rock grain added up close, facets
+// from screen-space normals, the low sun's light under cloud shadow, and haze.
 import { createProgram, useProgram } from './glContext.js';
-import { HEADER, LIGHTING, NOISE, SKY } from './shaderLibrary.js';
+import { FIELDS_GLSL } from '../world/fields.js';
+import { HEADER } from './shaderLibrary.js';
 
 const VERTEX = `${HEADER}
 layout(location = 0) in vec3 aPosition;
@@ -15,72 +17,56 @@ void main() {
   gl_Position = uViewProjection * vec4(aPosition, 1.0);
 }`;
 
-const FRAGMENT = `${HEADER}${NOISE}${SKY}${LIGHTING}
+const FRAGMENT = `${HEADER}${FIELDS_GLSL}
 in vec3 vWorld;
 in vec3 vNormal;
 uniform sampler2D uGround;
-uniform vec3 uCamera;
+uniform sampler2D uMasks;
 out vec4 fragColour;
 void main() {
-  vec4 ground = texture(uGround, vWorld.xz / LAND_SIZE + 0.5);
+  vec2 uv = vWorld.xz / LAND_SIZE + 0.5;
+  vec4 ground = texture(uGround, uv);
+  vec4 mask = texture(uMasks, uv);
+  float range = length(vWorld - uCamera), close = exp(-range / 500.0);
   vec3 facet = normalize(cross(dFdx(vWorld), dFdy(vWorld)));
-  if (facet.y < 0.0) facet = -facet;
-  vec3 normal = normalize(mix(normalize(vNormal), facet, 0.5));
-  float range = length(vWorld - uCamera);
-  float grain = valueNoise(vWorld.xz * 0.21) * 0.6 + valueNoise(vWorld.xz * 1.1) * 0.4;
-  vec3 albedo = ground.rgb * mix(1.0, 0.8 + 0.4 * grain, exp(-range / 700.0));
-  vec3 colour = lightSurface(albedo, normal, ground.a, 0.0);
-  fragColour = vec4(applyHaze(colour, vWorld, uCamera, 1.0), 1.0);
+  vec3 normal = normalize(mix(normalize(vNormal), facet.y < 0.0 ? -facet : facet, 0.5));
+  vec3 albedo = mix(ground.rgb, fieldColour(vWorld.xz, range), smoothstep(0.45, 0.55, mask.r));
+  // Grain: tufts and stones near the eye, broad mottling farther off, strata on steep rock.
+  float grain = valueNoise(vWorld.xz * 0.19) * 0.5 + valueNoise(vWorld.xz * 0.9) * 0.3 + valueNoise(vWorld.xz * 3.7) * 0.2;
+  albedo *= mix(1.0, 0.72 + 0.56 * grain, close) * (0.93 + 0.14 * valueNoise(vWorld.xz * 0.012));
+  albedo *= 1.0 - 0.16 * smoothstep(0.75, 0.55, normal.y) * step(0.5, fract(vWorld.y * 0.07 + grain * 0.6));
+  vec3 colour = lightSurface(albedo, normal, ground.a * cloudShade(vWorld.xz), 0.0);
+  fragColour = vec4(applyHaze(colour, vWorld, 1.0), 1.0);
 }`;
 
-/** Upload the height grid as an indexed mesh and the ground texture with mipmaps. */
-export function createTerrainPass(gl, terrain, groundTexture) {
+export function createTerrainPass(gl, terrain) {
   const shader = createProgram(gl, VERTEX, FRAGMENT);
   const row = terrain.row, cells = row - 1;
-  const vertices = new Float32Array(row * row * 6);
-  for (let j = 0; j < row; j += 1) {
-    for (let i = 0; i < row; i += 1) {
-      const k = j * row + i;
-      vertices.set([i * terrain.step - terrain.half, terrain.heights[k], j * terrain.step - terrain.half, terrain.normals[k * 3], terrain.normals[k * 3 + 1], terrain.normals[k * 3 + 2]], k * 6);
-    }
+  const vertices = new Float32Array(row * row * 6), indices = new Uint32Array(cells * cells * 6);
+  for (let k = 0; k < row * row; k += 1) {
+    vertices.set([(k % row) * terrain.step - terrain.half, terrain.heights[k], Math.floor(k / row) * terrain.step - terrain.half], k * 6);
+    vertices.set(terrain.normals.subarray(k * 3, k * 3 + 3), k * 6 + 3);
   }
-  const indices = new Uint32Array(cells * cells * 6);
-  let n = 0;
-  for (let j = 0; j < cells; j += 1) {
-    for (let i = 0; i < cells; i += 1) {
-      const a = j * row + i, b = a + 1, c = a + row, d = c + 1;
-      indices[n++] = a; indices[n++] = c; indices[n++] = b;
-      indices[n++] = b; indices[n++] = c; indices[n++] = d;
+  for (let j = 0, n = 0; j < cells; j += 1) {
+    for (let i = 0; i < cells; i += 1, n += 6) {
+      const a = j * row + i;
+      indices.set([a, a + row, a + 1, a + 1, a + row, a + row + 1], n);
     }
   }
   const vao = gl.createVertexArray();
   gl.bindVertexArray(vao);
   gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
   gl.bufferData(gl.ARRAY_BUFFER, vertices, gl.STATIC_DRAW);
-  gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 24, 0);
-  gl.enableVertexAttribArray(1); gl.vertexAttribPointer(1, 3, gl.FLOAT, false, 24, 12);
+  for (const slot of [0, 1]) {
+    gl.enableVertexAttribArray(slot);
+    gl.vertexAttribPointer(slot, 3, gl.FLOAT, false, 24, slot * 12);
+  }
   gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, gl.createBuffer());
   gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, indices, gl.STATIC_DRAW);
   gl.bindVertexArray(null);
-
-  const texture = gl.createTexture();
-  gl.bindTexture(gl.TEXTURE_2D, texture);
-  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, groundTexture.size, groundTexture.size, 0, gl.RGBA, gl.UNSIGNED_BYTE, groundTexture.pixels);
-  gl.generateMipmap(gl.TEXTURE_2D);
-  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
-  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
-  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
-  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
-  const sharp = gl.getExtension('EXT_texture_filter_anisotropic');
-  if (sharp) gl.texParameterf(gl.TEXTURE_2D, sharp.TEXTURE_MAX_ANISOTROPY_EXT, Math.min(8, gl.getParameter(sharp.MAX_TEXTURE_MAX_ANISOTROPY_EXT)));
-
   return {
-    groundTexture: texture,
     draw(frame) {
-      const u = useProgram(gl, shader, frame);
-      gl.activeTexture(gl.TEXTURE0);
-      gl.bindTexture(gl.TEXTURE_2D, texture);
-      gl.uniform1i(u.uGround, 0);
+      useProgram(gl, shader, frame);
       gl.bindVertexArray(vao);
       gl.drawElements(gl.TRIANGLES, indices.length, gl.UNSIGNED_INT, 0);
     },
